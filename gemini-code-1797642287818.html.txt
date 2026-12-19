@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Math Rush — Neon Arcade (Grades 1–12)</title>
+  <style>
+    :root {
+      --bg-0: #060813;
+      --bg-1: #0c1124;
+      --panel: rgba(14, 20, 42, 0.84);
+      --panel-border: rgba(120, 220, 255, 0.24);
+      --text: #f3f7ff;
+      --muted: #9eb0d6;
+      --cyan: #38f2ff;
+      --pink: #ff4fd8;
+      --gold: #ffd166;
+      --gold-deep: #ff9f1c;
+      --good: #39ff9c;
+      --bad: #ff4d6d;
+      --glow-cyan: 0 0 18px rgba(56, 242, 255, 0.45);
+      --glow-gold: 0 0 26px rgba(255, 209, 102, 0.72);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 18%, #141c3d 0%, var(--bg-0) 72%);
+      color: var(--text);
+      font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Ambient grid + golden round shift */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56, 242, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 242, 255, 0.06) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+      transition: background-image 0.35s ease, opacity 0.35s ease;
+    }
+
+    body.golden-mode {
+      background: radial-gradient(circle at 50% 18%, #3c2706 0%, #140d04 74%);
+    }
+
+    body.golden-mode::before {
+      background-image:
+        linear-gradient(rgba(255, 209, 102, 0.14) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 209, 102, 0.14) 1px, transparent 1px);
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* HUD */
+    .hud {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(10px);
+      box-shadow: var(--glow-cyan);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+    }
+
+    body.golden-mode .pill {
+      border-color: rgba(255, 209, 102, 0.65);
+      box-shadow: var(--glow-gold);
+      color: #fff3c4;
+    }
+
+    .pill .val {
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+    }
+
+    body.golden-mode .pill .val {
+      color: var(--gold);
+    }
+
+    .btn-icon {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: transform 0.12s ease, border-color 0.2s ease;
+    }
+
+    .btn-icon:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .btn-icon.active {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Prompt Card */
+    .prompt-wrap {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      pointer-events: none;
+      width: min(92vw, 560px);
+    }
+
+    #promptCard {
+      background: rgba(12, 18, 38, 0.88);
+      border: 1.5px solid rgba(56, 242, 255, 0.45);
+      border-radius: 20px;
+      padding: 14px 22px;
+      text-align: center;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), var(--glow-cyan);
+      backdrop-filter: blur(12px);
+      transition: all 0.25s ease;
+    }
+
+    body.golden-mode #promptCard {
+      background: linear-gradient(135deg, rgba(64, 39, 6, 0.94), rgba(34, 20, 4, 0.94));
+      border-color: var(--gold);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.55), var(--glow-gold);
+    }
+
+    .golden-badge {
+      display: none;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #1f1200;
+      background: linear-gradient(90deg, var(--gold), #fff0a8, var(--gold-deep));
+      border-radius: 999px;
+      padding: 3px 12px;
+      margin-bottom: 8px;
+      animation: shimmer 1.4s infinite alternate ease-in-out;
+    }
+
+    body.golden-mode .golden-badge {
+      display: inline-block;
+    }
+
+    @keyframes shimmer {
+      from { filter: brightness(0.95); transform: scale(0.98); }
+      to { filter: brightness(1.15); transform: scale(1.03); }
+    }
+
+    .prompt-meta {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .prompt-eq {
+      font-size: clamp(26px, 5vw, 40px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+    }
+
+    .prompt-hint {
+      margin-top: 6px;
+      font-size: 13px;
+      color: var(--cyan);
+      min-height: 18px;
+    }
+
+    body.golden-mode .prompt-hint {
+      color: var(--gold);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(5, 8, 19, 0.78);
+      backdrop-filter: blur(10px);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: min(94vw, 600px);
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(18, 26, 54, 0.96), rgba(10, 15, 32, 0.96));
+      border: 1px solid rgba(56, 242, 255, 0.35);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 5vw, 38px);
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, var(--cyan), #a6ffcb, var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .section-label {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 14px 0 8px;
+    }
+
+    .grade-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .grade-btn {
+      padding: 10px 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .grade-btn.active {
+      border-color: var(--cyan);
+      background: rgba(56, 242, 255, 0.18);
+      color: var(--cyan);
+      box-shadow: var(--glow-cyan);
+    }
+
+    .grade-desc {
+      margin-top: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(56, 242, 255, 0.08);
+      border: 1px solid rgba(56, 242, 255, 0.2);
+      font-size: 13px;
+      color: #d6ecff;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      flex: 1 1 180px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .mode-btn.active {
+      border-color: var(--pink);
+      background: rgba(255, 79, 216, 0.16);
+      box-shadow: 0 0 18px rgba(255, 79, 216, 0.3);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      font-size: 14px;
+    }
+
+    .btn-primary {
+      margin-top: 18px;
+      width: 100%;
+      padding: 14px;
+      border: 0;
+      border-radius: 16px;
+      background: linear-gradient(90deg, var(--cyan), #49ffbe);
+      color: #041019;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(56, 242, 255, 0.35);
+    }
+
+    .btn-secondary {
+      margin-top: 10px;
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-box .num {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .missed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .missed-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 77, 109, 0.12);
+      border: 1px solid rgba(255, 77, 109, 0.32);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .missed-item .ans {
+      color: var(--good);
+      font-weight: 800;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill">SCORE <span class="val" id="hudScore">0</span></div>
+      <div class="pill">COMBO <span class="val" id="hudCombo">x1</span></div>
+      <div class="pill" id="timerPill">TIME <span class="val" id="hudTimer">45.0s</span></div>
+      <div class="pill" id="livesPill" style="display:none">LIVES <span class="val" id="hudLives">3</span></div>
+    </div>
+    <div class="hud-group">
+      <div class="pill">BEST <span class="val" id="hudBest">0</span></div>
+      <button class="btn-icon" id="hintToggleHud" type="button">Hint: OFF</button>
+      <button class="btn-icon" id="soundToggleHud" type="button">SFX: ON</button>
+      <button class="btn-icon" id="menuBtnHud" type="button">Menu</button>
+    </div>
+  </div>
+
+  <div class="prompt-wrap">
+    <div id="promptCard">
+      <div class="golden-badge">★ GOLDEN ROUND · 3× +3s ★</div>
+      <div class="prompt-meta" id="promptMeta">GRADE 1 · ADDITION &amp; SUBTRACTION</div>
+      <div class="prompt-eq" id="promptEq">Ready?</div>
+      <div class="prompt-hint" id="promptHint"></div>
+    </div>
+  </div>
+
+  <!-- Start Screen -->
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <h1>Math Rush</h1>
+      <p class="subtitle">Tap the drifting answer tile before time runs out. During <strong>Golden Rounds</strong>, every tile turns gold so you have to solve it.</p>
+
+      <div class="section-label">Grade Level (1–12)</div>
+      <div class="grade-grid" id="gradeGrid"></div>
+      <div class="grade-desc" id="gradeDesc"></div>
+
+      <div class="section-label">Mode</div>
+      <div class="row">
+        <button class="mode-btn active" data-mode="time" type="button">
+          <div>⏱ Time Attack (45s)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">+3.0s on Golden Rounds, -2.0s on miss</div>
+        </button>
+        <button class="mode-btn" data-mode="endless" type="button">
+          <div>∞ Endless (3 Lives)</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">Chase your highest streak &amp; score</div>
+        </button>
+      </div>
+
+      <label class="toggle-row">
+        <span>Show Strategy Hint</span>
+        <input type="checkbox" id="hintCheckbox" />
+      </label>
+
+      <button class="btn-primary" id="startBtn" type="button">Start Game</button>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="overlay hidden" id="gameOverOverlay">
+    <div class="card">
+      <h1>Run Complete</h1>
+      <p class="subtitle" id="gameOverSub">Grade 1 · Time Attack</p>
+      <div class="stats-grid">
+        <div class="stat-box"><div class="num" id="finalScore">0</div><div>Score</div></div>
+        <div class="stat-box"><div class="num" id="finalBest">0</div><div>Best</div></div>
+        <div class="stat-box"><div class="num" id="finalStreak">0</div><div>Max Combo</div></div>
+      </div>
+
+      <div class="section-label">Missed Problems</div>
+      <div class="missed-list" id="missedList"></div>
+
+      <button class="btn-primary" id="retryBtn" type="button">Play Again</button>
+      <button class="btn-secondary" id="menuBtnOver" type="button">Change Grade / Mode</button>
+    </div>
+  </div>
+
+  <script>
+    const GRADE_INFO = {
+      1:  "Addition & subtraction within 20",
+      2:  "2-digit addition & subtraction + tens",
+      3:  "Multiplication tables & division facts",
+      4:  "Multi-digit products & remainders",
+      5:  "Decimals, fractions & order of operations",
+      6:  "Integers, ratios, percentages & exponents",
+      7:  "Linear equations & signed expressions",
+      8:  "Slopes, square roots & scientific notation",
+      9:  " Quadratics, factoring & systems",
+      10: "Polynomials, exponents & right triangles",
+      11: "Logs, sequences & trig identities",
+      12: "Unit circle trig, limits, derivatives & integrals"
+    };
+
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const state = {
+      running: false,
+      grade: 1,
+      mode: "time",
+      showHint: false,
+      sfx: true,
+      score: 0,
+      combo: 1,
+      maxCombo: 1,
+      lives: 3,
+      roundsSolved: 0,
+      goldenRound: false,
+      endTime: 0,
+      remainingMs: 45000,
+      shake: 0,
+      loopId: null,
+      fallbackTimer: null,
+      lastFrame: performance.now(),
+      currentProblem: null,
+      targets: [],
+      particles: [],
+      popups: [],
+      missed: []
+    };
+
+    // Web Audio API SFX
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!state.sfx) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.12, type = "triangle", gainVal = 0.08) {
+      const ctxA = ensureAudio();
+      if (!ctxA) return;
+      const now = ctxA.currentTime;
+      const osc = ctxA.createOscillator();
+      const gain = ctxA.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(gainVal, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain).connect(ctxA.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playGoldenCue() {
+      playTone(659.25, 0.12, "sine", 0.08);
+      setTimeout(() => playTone(987.77, 0.18, "triangle", 0.08), 85);
+    }
+
+    function setGoldenMode(active, playCue = false) {
+      state.goldenRound = Boolean(active);
+      document.body.classList.toggle("golden-mode", state.goldenRound);
+      for (const t of state.targets) {
+        t.golden = state.goldenRound;
+      }
+      if (state.goldenRound && playCue) {
+        playGoldenCue();
+      }
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generateProblem(grade) {
+      switch (grade) {
+        case 1: {
+          const a = randInt(1, 14), b = randInt(1, 9);
+          if (Math.random() < 0.55) return { eq: `${a} + ${b}`, ans: `${a + b}`, num: a + b, hint: "Count up from the larger number." };
+          const hi = Math.max(a, b) + 4, lo = Math.min(a, b);
+          return { eq: `${hi} - ${lo}`, ans: `${hi - lo}`, num: hi - lo, hint: "Find the gap between the two numbers." };
+        }
+        case 2: {
+          const a = randInt(24, 78), b = randInt(11, 29);
+          if (Math.random() < 0.5) return { eq: `${a} + ${b}`, ans: `${a + b}`, num: a + b, hint: "Add tens first, then ones." };
+          return { eq: `${a} - ${b}`, ans: `${a - b}`, num: a - b, hint: "Subtract tens, then adjust ones." };
+        }
+        case 3: {
+          const a = randInt(2, 12), b = randInt(2, 12);
+          if (Math.random() < 0.65) return { eq: `${a} × ${b}`, ans: `${a * b}`, num: a * b, hint: `${a} groups of ${b}.` };
+          const prod = a * b;
+          return { eq: `${prod} ÷ ${a}`, ans: `${b}`, num: b, hint: `What times ${a} equals ${prod}?` };
+        }
+        case 4: {
+          const a = randInt(12, 36), b = randInt(3, 9);
+          return { eq: `${a} × ${b}`, ans: `${a * b}`, num: a * b, hint: `(${Math.floor(a/10)*10}×${b}) + (${a%10}×${b})` };
+        }
+        case 5: {
+          const choice = randInt(0, 2);
+          if (choice === 0) {
+            const a = (randInt(15, 95) / 10).toFixed(1);
+            const b = (randInt(5, 45) / 10).toFixed(1);
+            const sum = (Number(a) + Number(b)).toFixed(1);
+            return { eq: `${a} + ${b}`, ans: sum, num: Number(sum), hint: "Align the decimal points." };
+          }
+          if (choice === 1) {
+            const a = randInt(2, 6), b = randInt(2, 5), c = randInt(2, 6);
+            return { eq: `${a} + ${b} × ${c}`, ans: `${a + b * c}`, num: a + b * c, hint: "Multiply before adding." };
+          }
+          const d = pick([2, 4, 5, 8, 10]), n = randInt(1, d - 1);
+          const pct = (n / d) * 100;
+          return { eq: `${n}/${d} as %`, ans: `${pct}%`, num: pct, hint: "Scale the fraction to 100." };
+        }
+        case 6: {
+          const a = randInt(-18, -4), b = randInt(5, 16);
+          if (Math.random() < 0.5) return { eq: `${a} + ${b}`, ans: `${a + b}`, num: a + b, hint: "Different signs: subtract magnitudes." };
+          const p = pick([10, 20, 25, 50]), base = randInt(2, 12) * 4;
+          const val = (p / 100) * base;
+          return { eq: `${p}% of ${base}`, ans: `${val}`, num: val, hint: "Convert percent to a fraction." };
+        }
+        case 7: {
+          const x = randInt(-9, 12), a = randInt(2, 5), b = randInt(1, 15);
+          return { eq: `${a}x + ${b} = ${a * x + b}`, ans: `${x}`, num: x, hint: "Subtract the constant, then divide." };
+        }
+        case 8: {
+          const r = randInt(2, 12);
+          if (Math.random() < 0.5) return { eq: `√${r * r}`, ans: `${r}`, num: r, hint: "Which number squared gives this?" };
+          const m = randInt(-4, 5), x1 = 0, y1 = randInt(-5, 5), y2 = y1 + m * 2;
+          return { eq: `slope (${x1},${y1})→(2,${y2})`, ans: `${m}`, num: m, hint: "(y₂ - y₁) / (x₂ - x₁)" };
+        }
+        case 9: {
+          const r1 = randInt(-6, 6), r2 = randInt(-6, 6);
+          const b = -(r1 + r2), c = r1 * r2;
+          const bStr = b >= 0 ? `+ ${b}x` : `- ${Math.abs(b)}x`;
+          const cStr = c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`;
+          const ans = r1 === r2 ? `${r1}` : `${Math.min(r1, r2)}, ${Math.max(r1, r2)}`;
+          return { eq: `x² ${bStr} ${cStr} = 0`, ans, num: r1, hint: "Find two numbers that multiply to c and add to b." };
+        }
+        case 10: {
+          const base = randInt(2, 5), e1 = randInt(2, 4), e2 = randInt(2, 3);
+          return { eq: `${base}^${e1} · ${base}^${e2}`, ans: `${base}^${e1 + e2}`, num: e1 + e2, hint: "Add exponents with the same base." };
+        }
+        case 11: {
+          const base = pick([2, 3, 5, 10]), exp = randInt(2, 4);
+          return { eq: `log_${base}(${Math.pow(base, exp)})`, ans: `${exp}`, num: exp, hint: "What power of the base gives the inside?" };
+        }
+        default: {
+          const bank = [
+            { eq: "d/dx (x³)", ans: "3x²", hint: "Power rule: bring exponent down, subtract 1." },
+            { eq: "d/dx (5x²)", ans: "10x", hint: "Multiply coefficient by 2." },
+            { eq: "∫ 2x dx", ans: "x² + C", hint: "Reverse power rule: raise power to 2, divide by 2." },
+            { eq: "sin(π/2)", ans: "1", hint: "Top of the unit circle." },
+            { eq: "cos(π)", ans: "-1", hint: "Leftmost point of the unit circle." },
+            { eq: "lim(x→0) sin(x)/x", ans: "1", hint: "Classic squeeze-theorem limit." }
+          ];
+          const item = pick(bank);
+          return { eq: item.eq, ans: item.ans, num: 1, hint: item.hint };
+        }
+      }
+    }
+
+    function buildChoices(problem) {
+      const set = new Set([problem.ans]);
+      const offsets = [-6, -4, -3, -2, -1, 1, 2, 3, 4, 5, 7, 10];
+      while (set.size < 4) {
+        if (typeof problem.num === "number" && !Number.isNaN(problem.num) && /^\-?\d+(\.\d+)?%?$/.test(problem.ans)) {
+          const suffix = problem.ans.endsWith("%") ? "%" : "";
+          const dec = problem.ans.includes(".") ? 1 : 0;
+          const delta = pick(offsets);
+          const cand = problem.num + delta;
+          if (state.grade <= 5 && cand < 0) continue;
+          const formatted = (dec ? cand.toFixed(1) : String(cand)) + suffix;
+          set.add(formatted);
+        } else {
+          const fallbackPool = ["2x", "3x²", "x² + C", "0", "1", "-1", "√2/2", "π", "2x + C"];
+          set.add(pick(fallbackPool));
+        }
+      }
+      return Array.from(set).sort(() => Math.random() - 0.5);
+    }
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function spawnRound() {
+      const shouldBeGolden = state.roundsSolved > 0 && Math.random() < 0.18;
+      const problem = generateProblem(state.grade);
+      state.currentProblem = problem;
+      const choices = buildChoices(problem);
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const topBound = 215;
+      const bottomBound = h - 76;
+      const radius = Math.max(42, Math.min(58, w * 0.068));
+
+      const slots = [
+        { x: w * 0.24, y: topBound + (bottomBound - topBound) * 0.28 },
+        { x: w * 0.76, y: topBound + (bottomBound - topBound) * 0.28 },
+        { x: w * 0.24, y: topBound + (bottomBound - topBound) * 0.74 },
+        { x: w * 0.76, y: topBound + (bottomBound - topBound) * 0.74 }
+      ];
+
+      const speed = 28 + Math.min(95, state.roundsSolved * 2.5);
+      state.targets = choices.map((label, i) => {
+        const angle = Math.random() * Math.PI * 2;
+        return {
+          label,
+          correct: label === problem.ans,
+          x: slots[i].x + randInt(-18, 18),
+          y: slots[i].y + randInt(-16, 16),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: radius,
+          golden: shouldBeGolden
+        };
+      });
+
+      setGoldenMode(shouldBeGolden, true);
+
+      document.getElementById("promptMeta").textContent = `GRADE ${state.grade} · ${GRADE_INFO[state.grade].toUpperCase()}`;
+      document.getElementById("promptEq").textContent = problem.eq;
+      document.getElementById("promptHint").textContent = state.showHint ? `Hint: ${problem.hint}` : "";
+    }
+
+    function addParticles(x, y, color, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 70 + Math.random() * 220;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          color,
+          size: 2.5 + Math.random() * 3.5
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color) {
+      state.popups.push({ x, y, text, color, life: 0.9 });
+    }
+
+    function bestKey() {
+      return `math_rush_best_g${state.grade}_${state.mode}`;
+    }
+
+    function getBest() {
+      return Number(localStorage.getItem(bestKey()) || 0);
+    }
+
+    function saveBest(val) {
+      const prev = getBest();
+      if (val > prev) localStorage.setItem(bestKey(), String(val));
+    }
+
+    function updateHud() {
+      document.getElementById("hudScore").textContent = state.score;
+      document.getElementById("hudCombo").textContent = `x${state.combo}`;
+      document.getElementById("hudBest").textContent = Math.max(getBest(), state.score);
+      document.getElementById("hudLives").textContent = state.lives;
+      const secs = (state.remainingMs / 1000).toFixed(1);
+      document.getElementById("hudTimer").textContent = `${secs}s`;
+    }
+
+    function syncTimerFromClock() {
+      if (!state.running || state.mode !== "time") return;
+      state.remainingMs = Math.max(0, state.endTime - performance.now());
+      updateHud();
+      if (state.remainingMs <= 0) {
+        finishGame();
+      }
+    }
+
+    function startFallbackTimer() {
+      stopFallbackTimer();
+      state.fallbackTimer = setInterval(syncTimerFromClock, 100);
+    }
+
+    function stopFallbackTimer() {
+      if (state.fallbackTimer) {
+        clearInterval(state.fallbackTimer);
+        state.fallbackTimer = null;
+      }
+    }
+
+    function startGame() {
+      ensureAudio();
+      state.running = true;
+      state.score = 0;
+      state.combo = 1;
+      state.maxCombo = 1;
+      state.lives = 3;
+      state.roundsSolved = 0;
+      state.missed = [];
+      state.particles = [];
+      state.popups = [];
+      state.remainingMs = 45000;
+      state.endTime = performance.now() + 45000;
+
+      document.getElementById("timerPill").style.display = state.mode === "time" ? "flex" : "none";
+      document.getElementById("livesPill").style.display = state.mode === "endless" ? "flex" : "none";
+      document.getElementById("startOverlay").classList.add("hidden");
+      document.getElementById("gameOverOverlay").classList.add("hidden");
+
+      setGoldenMode(false);
+      spawnRound();
+      updateHud();
+      startFallbackTimer();
+    }
+
+    function finishGame() {
+      if (!state.running) return;
+      state.running = false;
+      stopFallbackTimer();
+      setGoldenMode(false);
+      saveBest(state.score);
+
+      document.getElementById("gameOverSub").textContent = `Grade ${state.grade} · ${state.mode === "time" ? "Time Attack" : "Endless"}`;
+      document.getElementById("finalScore").textContent = state.score;
+      document.getElementById("finalBest").textContent = getBest();
+      document.getElementById("finalStreak").textContent = `x${state.maxCombo}`;
+
+      const list = document.getElementById("missedList");
+      list.innerHTML = "";
+      if (state.missed.length === 0) {
+        list.innerHTML = `<div class="grade-desc">Flawless run — no missed problems!</div>`;
+      } else {
+        for (const m of state.missed.slice(0, 8)) {
+          const row = document.createElement("div");
+          row.className = "missed-item";
+          row.innerHTML = `<span><strong>${m.eq}</strong> (picked ${m.picked})</span><span class="ans">${m.ans}</span>`;
+          list.appendChild(row);
+        }
+      }
+      document.getElementById("gameOverOverlay").classList.remove("hidden");
+    }
+
+    function handleTargetClick(t) {
+      if (!state.running) return;
+      if (t.correct) {
+        const mult = t.golden ? 3 : 1;
+        const pts = 100 * state.combo * mult;
+        state.score += pts;
+        state.roundsSolved += 1;
+        state.combo = Math.min(8, state.combo + 1);
+        state.maxCombo = Math.max(state.maxCombo, state.combo);
+        saveBest(state.score);
+
+        if (state.mode === "time" && t.golden) {
+          state.endTime += 3000;
+          syncTimerFromClock();
+        }
+
+        playTone(t.golden ? 880 : 560, 0.13, "triangle", 0.09);
+        addParticles(t.x, t.y, t.golden ? "#ffd166" : "#39ff9c", t.golden ? 28 : 16);
+        addPopup(t.x, t.y - 10, t.golden ? `+${pts} · +3s!` : `+${pts}`, t.golden ? "#ffd166" : "#39ff9c");
+        spawnRound();
+        updateHud();
+      } else {
+        state.combo = 1;
+        state.shake = 12;
+        state.missed.push({
+          eq: state.currentProblem.eq,
+          picked: t.label,
+          ans: state.currentProblem.ans
+        });
+        playTone(170, 0.22, "sawtooth", 0.09);
+        addParticles(t.x, t.y, "#ff4d6d", 18);
+        addPopup(t.x, t.y - 10, state.mode === "time" ? "-2.0s" : "MISS", "#ff4d6d");
+
+        if (state.mode === "time") {
+          state.endTime = Math.max(performance.now(), state.endTime - 2000);
+          syncTimerFromClock();
+        } else {
+          state.lives -= 1;
+          updateHud();
+          if (state.lives <= 0) finishGame();
+        }
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!state.running) return;
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      for (let i = state.targets.length - 1; i >= 0; i--) {
+        const t = state.targets[i];
+        const dx = px - t.x;
+        const dy = py - t.y;
+        if (dx * dx + dy * dy <= (t.r + 8) * (t.r + 8)) {
+          handleTargetClick(t);
+          break;
+        }
+      }
+    });
+
+    function drawTarget(t) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+
+      if (t.golden) {
+        const grad = ctx.createRadialGradient(t.x - t.r * 0.3, t.y - t.r * 0.3, 6, t.x, t.y, t.r);
+        grad.addColorStop(0, "#fff2b2");
+        grad.addColorStop(0.55, "#ffd166");
+        grad.addColorStop(1, "#b86b00");
+        ctx.fillStyle = grad;
+        ctx.shadowColor = "rgba(255, 209, 102, 0.85)";
+        ctx.shadowBlur = 24;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#fff7d6";
+        ctx.stroke();
+        ctx.fillStyle = "#1f1200";
+      } else {
+        ctx.fillStyle = "rgba(15, 24, 52, 0.92)";
+        ctx.shadowColor = "rgba(56, 242, 255, 0.5)";
+        ctx.shadowBlur = 16;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#38f2ff";
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.font = `900 ${t.label.length > 6 ? 16 : 20}px ui-rounded, system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t.label, t.x, t.y);
+      ctx.restore();
+    }
+
+    function gameLoop(now) {
+      state.loopId = requestAnimationFrame(gameLoop);
+      const dt = Math.min(0.05, Math.max(0, (now - state.lastFrame) / 1000));
+      state.lastFrame = now;
+
+      syncTimerFromClock();
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.save();
+      if (state.shake > 0) {
+        const sx = (Math.random() - 0.5) * state.shake;
+        const sy = (Math.random() - 0.5) * state.shake;
+        ctx.translate(sx, sy);
+        state.shake = Math.max(0, state.shake - dt * 38);
+      }
+
+      if (state.running) {
+        for (const t of state.targets) {
+          t.x += t.vx * dt;
+          t.y += t.vy * dt;
+          if (t.x - t.r < 14) { t.x = 14 + t.r; t.vx = Math.abs(t.vx); }
+          if (t.x + t.r > w - 14) { t.x = w - 14 - t.r; t.vx = -Math.abs(t.vx); }
+          if (t.y - t.r < 205) { t.y = 205 + t.r; t.vy = Math.abs(t.vy); }
+          if (t.y + t.r > h - 18) { t.y = h - 18 - t.r; t.vy = -Math.abs(t.vy); }
+          drawTarget(t);
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const pop = state.popups[i];
+        pop.y -= 44 * dt;
+        pop.life -= dt;
+        if (pop.life <= 0) { state.popups.splice(i, 1); continue; }
+        ctx.globalAlpha = Math.max(0, pop.life / 0.9);
+        ctx.font = "900 18px ui-rounded, system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    // UI wiring
+    function renderGradeGrid() {
+      const grid = document.getElementById("gradeGrid");
+      grid.innerHTML = "";
+      for (let g = 1; g <= 12; g++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `grade-btn${g === state.grade ? " active" : ""}`;
+        btn.textContent = `G${g}`;
+        btn.addEventListener("click", () => {
+          state.grade = g;
+          renderGradeGrid();
+          document.getElementById("gradeDesc").textContent = `Grade ${g}: ${GRADE_INFO[g]}`;
+          updateHud();
+        });
+        grid.appendChild(btn);
+      }
+      document.getElementById("gradeDesc").textContent = `Grade ${state.grade}: ${GRADE_INFO[state.grade]}`;
+    }
+
+    function syncHintUI() {
+      document.getElementById("hintCheckbox").checked = state.showHint;
+      const btn = document.getElementById("hintToggleHud");
+      btn.textContent = `Hint: ${state.showHint ? "ON" : "OFF"}`;
+      btn.classList.toggle("active", state.showHint);
+      if (state.running && state.currentProblem) {
+        document.getElementById("promptHint").textContent = state.showHint ? `Hint: ${state.currentProblem.hint}` : "";
+      }
+    }
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.mode = btn.dataset.mode;
+        updateHud();
+      });
+    });
+
+    document.getElementById("hintCheckbox").addEventListener("change", (e) => {
+      state.showHint = e.target.checked;
+      syncHintUI();
+    });
+
+    document.getElementById("hintToggleHud").addEventListener("click", () => {
+      state.showHint = !state.showHint;
+      syncHintUI();
+    });
+
+    document.getElementById("soundToggleHud").addEventListener("click", (e) => {
+      state.sfx = !state.sfx;
+      e.target.textContent = `SFX: ${state.sfx ? "ON" : "OFF"}`;
+      e.target.classList.toggle("active", state.sfx);
+    });
+
+    function returnToMenu() {
+      state.running = false;
+      stopFallbackTimer();
+      setGoldenMode(false);
+      document.getElementById("gameOverOverlay").classList.add("hidden");
+      document.getElementById("startOverlay").classList.remove("hidden");
+    }
+
+    document.getElementById("menuBtnHud").addEventListener("click", returnToMenu);
+    document.getElementById("menuBtnOver").addEventListener("click", returnToMenu);
+    document.getElementById("startBtn").addEventListener("click", startGame);
+    document.getElementById("retryBtn").addEventListener("click", startGame);
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    renderGradeGrid();
+    syncHintUI();
+    updateHud();
+    state.loopId = requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
